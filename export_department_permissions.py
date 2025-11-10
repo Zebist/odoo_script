@@ -7,7 +7,9 @@
 """
 
 import argparse
+import http.client
 import logging
+import ssl
 from dataclasses import dataclass
 from xml.etree import ElementTree as ET
 
@@ -225,7 +227,18 @@ def _build_timeout_transport(use_https, timeout):
                 self.timeout = timeout_sec
 
             def make_connection(self, host):
-                connection = super().make_connection(host)
+                # 创建不验证证书的 SSL 上下文，跳过 SSL 证书验证
+                context = ssl._create_unverified_context()
+                
+                # 处理 host 参数（可能是元组 (host, port) 或字符串）
+                if isinstance(host, tuple):
+                    host_str, port = host[0], host[1] if len(host) > 1 else 443
+                else:
+                    host_str = host
+                    port = 443
+                
+                # 创建 HTTPS 连接并应用 SSL 上下文
+                connection = http.client.HTTPSConnection(host_str, port=port, context=context)
                 connection.timeout = self.timeout
                 return connection
 
@@ -517,39 +530,6 @@ def extract_buttons_from_xml(arch_db, view_id):
         logger.warning(f"处理视图 {view_id} 时出错: {e}")
 
     return buttons
-
-
-def parse_group_ids_from_string(groups_str, group_id_map):
-    """从 groups 字符串中解析权限组 ID。
-
-    参数
-    ------
-    groups_str: str
-        groups 属性值，可能是逗号分隔的外部 ID 或内部 ID
-    group_id_map: dict
-        权限组 ID 到权限组信息的映射，用于查找外部 ID 对应的内部 ID
-
-    返回
-    ------
-    list: 权限组 ID 列表
-    """
-    if not groups_str:
-        return []
-
-    # groups 可能是逗号分隔的外部 ID，如 "base.group_user,base.group_system"
-    group_ids = []
-    group_external_ids = [g.strip() for g in groups_str.split(",") if g.strip()]
-
-    # 尝试通过外部 ID 查找内部 ID
-    # 注意：这里需要查询 ir.model.data 来获取外部 ID 到内部 ID 的映射
-    # 但为了简化，我们先假设 groups 字符串可能是外部 ID
-    # 实际使用时，可能需要通过 RPC 查询 ir.model.data 来转换
-
-    # 如果 group_id_map 中的 group 包含完整信息，我们可以尝试匹配
-    # 但更简单的方式是：在调用时传入一个外部 ID 到内部 ID 的映射
-    # 这里先返回空列表，后续可以通过 RPC 查询 ir.model.data 来完善
-
-    return group_ids
 
 
 def filter_buttons_by_groups(buttons, group_ids, config, uid):
