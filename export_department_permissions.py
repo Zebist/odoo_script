@@ -291,7 +291,7 @@ def search_read(model, domain, fields, config, uid, context=None):
         上下文字典，默认为中文上下文 {"lang": "zh_CN"}
     """
     if context is None:
-        context = {"lang": "zh_CN"}
+        context = {"lang": "zh_CN", "ir.ui.menu.full_list": True}
 
     objects = get_rpc_proxy(config.url, ODOO_OBJECT_ENDPOINT, config.timeout)
     return objects.execute_kw(
@@ -618,7 +618,6 @@ def filter_buttons_by_groups(buttons, group_ids, config, uid):
 
 def fetch_all_menus(config, uid):
     """获取所有菜单（包括子菜单）。"""
-
     menus = search_read(
         model="ir.ui.menu",
         domain=[],
